@@ -5,8 +5,9 @@ set -euo pipefail
 : "${REPO_ARCHS:=amd64 arm64}"
 : "${REPO_ORIGIN:=my-apt}"
 : "${GPG_EMAIL:=apt@example.com}"
+export REPO_CODENAME
 
-mkdir -p /data/repo/conf /data/public /incoming/done /incoming/failed
+mkdir -p /data/repo/conf /data/public /incoming/done /incoming/failed /data/tmp
 install -d -m 700 "$GNUPGHOME"
 
 # 署名鍵は初回だけ作成 (無人で署名するためパスフレーズなし)
@@ -29,12 +30,9 @@ CONF
 repo export
 
 add_package() {
-    local deb=$1 opts=()
-    # control に Section / Priority が無い場合だけ補う
-    [ -n "$(dpkg-deb -f "$deb" Section 2>/dev/null)" ]  || opts+=(-S utils)
-    [ -n "$(dpkg-deb -f "$deb" Priority 2>/dev/null)" ] || opts+=(-P optional)
+    local deb=$1
 
-    if repo "${opts[@]}" includedeb "$REPO_CODENAME" "$deb"; then
+    if add-deb "$deb"; then
         mv -f "$deb" /incoming/done/
         echo "added: ${deb##*/}"
     else
@@ -62,4 +60,5 @@ watch_incoming() {
 }
 
 watch_incoming &
+python3 /usr/local/bin/api.py &
 exec nginx -g 'daemon off;'

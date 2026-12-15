@@ -11,9 +11,10 @@ services:
       REPO_CODENAME: "${REPO_CODENAME:-stable}"
       REPO_ARCHS: "${REPO_ARCHS:-amd64 arm64}"
       GPG_EMAIL: "${GPG_EMAIL:-apt@clusters-prj.com}"
+      API_TOKEN: "${API_TOKEN:-}"
     volumes:
       - data:/data
-      - ./packages:/incoming
+      - ${PACKAGES_DIR:-./packages}:/incoming
 
 volumes:
   data:

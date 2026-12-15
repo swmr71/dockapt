@@ -16,6 +16,62 @@ reprepro + nginx の自前 apt リポジトリ。
 
 同じバージョンで中身が違うファイルは失敗します。バージョンを上げてください。
 
+## API (GitHub Actions から登録)
+
+`.env` (Portainer なら環境変数) に `API_TOKEN` を設定すると有効になります。
+未設定、または 16 文字未満の場合は無効です。
+
+    openssl rand -hex 32   # トークン作成
+    docker compose up -d --build
+
+アップロード:
+
+    curl --fail-with-body -H "Authorization: Bearer $API_TOKEN" \
+      --data-binary @hoge.deb https://apt.clusters-prj.com/api/upload
+
+応答: 200 成功 / 400 不正な deb / 401 認証失敗 / 409 登録失敗 / 413 サイズ超過 / 503 API 無効
+
+上限は 200MB です (Cloudflare 経由の場合はプラン側の上限もあります。Free は 100MB)。
+
+### GitHub Actions
+
+パッケージを作る側のリポジトリで、Secrets に `DOCKAPT_URL`
+(例: `https://apt.clusters-prj.com`) と `DOCKAPT_TOKEN` を登録します。
+次は Release に添付した `.deb` を登録する例です。
+
+```yaml
+name: publish-apt
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload .deb to dockapt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCKAPT_URL: ${{ secrets.DOCKAPT_URL }}
+          DOCKAPT_TOKEN: ${{ secrets.DOCKAPT_TOKEN }}
+        run: |
+          gh release download "${{ github.event.release.tag_name }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.deb'
+          for f in *.deb; do
+            curl --fail-with-body -H "Authorization: Bearer $DOCKAPT_TOKEN" \
+              --data-binary "@$f" "$DOCKAPT_URL/api/upload"
+          done
+```
+
+別の workflow が `GITHUB_TOKEN` で作った Release では、この workflow は起動しません。
+その場合は、ビルドする workflow の最後に同じ `curl` を入れてください。
+
+## Portainer
+
+Stacks の Repository から追加します (Compose path: `compose.yaml`)。
+CE では `PACKAGES_DIR` にホストの絶対パス (例: `/srv/dockapt/packages`) を指定してください。
+
 ## 一覧・削除
 
     docker compose exec apt repo list stable
@@ -36,7 +92,7 @@ reprepro + nginx の自前 apt リポジトリ。
 
 ## 設定 (.env)
 
-`PORT` `REPO_ORIGIN` `REPO_CODENAME` `REPO_ARCHS` `GPG_EMAIL`
+`PORT` `REPO_ORIGIN` `REPO_CODENAME` `REPO_ARCHS` `GPG_EMAIL` `API_TOKEN` `PACKAGES_DIR`
 
 ## 注意
 
