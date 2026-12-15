@@ -1,0 +1,19 @@
+services:
+  apt:
+    build: .
+    image: dockapt:latest
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${PORT:-8095}:80"
+    environment:
+      REPO_ORIGIN: "${REPO_ORIGIN:-clusters-prj}"
+      REPO_CODENAME: "${REPO_CODENAME:-stable}"
+      REPO_ARCHS: "${REPO_ARCHS:-amd64 arm64}"
+      GPG_EMAIL: "${GPG_EMAIL:-apt@clusters-prj.com}"
+    volumes:
+      - data:/data
+      - ./packages:/incoming
+
+volumes:
+  data:
